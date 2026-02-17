@@ -10,14 +10,17 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Users, UserCheck, UserX, Plus, Pencil, Trash2, GraduationCap, Upload, Camera } from "lucide-react";
+import { Users, UserCheck, UserX, Plus, Pencil, Trash2, GraduationCap, Upload, Camera, FileSpreadsheet, Loader2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import * as XLSX from "xlsx";
 
 export default function AdminDashboard() {
   const [location, setLocation] = useLocation();
   const { currentUser, users, alumni, approveUser, rejectUser, addAlumni, deleteAlumni } = useStore();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const excelInputRef = useRef<HTMLInputElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
   
   // Create Alumni Form State
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -68,6 +71,59 @@ export default function AdminDashboard() {
       };
       reader.readAsDataURL(file);
     }
+  };
+
+  const handleExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const data = new Uint8Array(event.target?.result as ArrayBuffer);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+        let count = 0;
+        jsonData.forEach((row: any) => {
+          // Map excel columns to alumni fields
+          // Expected columns: Name, Batch, City, Company, Role, LinkedIn, Email, Phone
+          if (row.Name || row.name) {
+            addAlumni({
+              name: row.Name || row.name || "Unknown",
+              batch: String(row.Batch || row.batch || "2024"),
+              city: row.City || row.city || "Not Specified",
+              company: row.Company || row.company || "Not Specified",
+              role: row.Role || row.role || "Not Specified",
+              linkedinUrl: row.LinkedIn || row.linkedin || "",
+              contactEmail: row.Email || row.email || "",
+              contactNumber: String(row.Phone || row.phone || row.Contact || ""),
+              avatar: ""
+            });
+            count++;
+          }
+        });
+
+        toast({
+          title: "Import Successful",
+          description: `Successfully imported ${count} alumni records from Excel.`
+        });
+      } catch (error) {
+        console.error("Excel parsing error:", error);
+        toast({
+          variant: "destructive",
+          title: "Import Failed",
+          description: "There was an error parsing the Excel file. Please ensure it's a valid .xlsx or .xls file."
+        });
+      } finally {
+        setIsUploading(false);
+        if (excelInputRef.current) excelInputRef.current.value = "";
+      }
+    };
+    reader.readAsArrayBuffer(file);
   };
 
   return (
@@ -165,87 +221,105 @@ export default function AdminDashboard() {
         </TabsContent>
 
         <TabsContent value="alumni" className="space-y-4 mt-6">
-          <div className="flex justify-between items-center">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <h3 className="text-lg font-bold">Alumni Database</h3>
-            <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-              <DialogTrigger asChild>
-                <Button>
-                  <Plus className="h-4 w-4 mr-2" /> Add Alumni
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[500px]">
-                <form onSubmit={handleAddAlumni}>
-                  <DialogHeader>
-                    <DialogTitle>Add New Alumni</DialogTitle>
-                    <DialogDescription>
-                      Enter the details of the alumni to add to the directory.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="grid gap-6 py-4">
-                    <div className="flex flex-col items-center gap-4">
-                      <div className="relative group cursor-pointer" onClick={() => fileInputRef.current?.click()}>
-                        <Avatar className="h-24 w-24 border-2 border-primary/20">
-                          <AvatarImage src={newAlumni.avatar} />
-                          <AvatarFallback><Camera className="h-8 w-8 text-muted-foreground" /></AvatarFallback>
-                        </Avatar>
-                        <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Upload className="h-6 w-6 text-white" />
+            <div className="flex items-center gap-2">
+              <input 
+                type="file" 
+                ref={excelInputRef} 
+                className="hidden" 
+                accept=".xlsx, .xls" 
+                onChange={handleExcelUpload} 
+              />
+              <Button 
+                variant="outline" 
+                onClick={() => excelInputRef.current?.click()}
+                disabled={isUploading}
+              >
+                {isUploading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <FileSpreadsheet className="h-4 w-4 mr-2 text-green-600" />}
+                Import Excel
+              </Button>
+
+              <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+                <DialogTrigger asChild>
+                  <Button>
+                    <Plus className="h-4 w-4 mr-2" /> Add Alumni
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[500px]">
+                  <form onSubmit={handleAddAlumni}>
+                    <DialogHeader>
+                      <DialogTitle>Add New Alumni</DialogTitle>
+                      <DialogDescription>
+                        Enter the details of the alumni to add to the directory.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-6 py-4">
+                      <div className="flex flex-col items-center gap-4">
+                        <div className="relative group cursor-pointer" onClick={() => fileInputRef.current?.click()}>
+                          <Avatar className="h-24 w-24 border-2 border-primary/20">
+                            <AvatarImage src={newAlumni.avatar} />
+                            <AvatarFallback><Camera className="h-8 w-8 text-muted-foreground" /></AvatarFallback>
+                          </Avatar>
+                          <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Upload className="h-6 w-6 text-white" />
+                          </div>
+                        </div>
+                        <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileChange} />
+                        <Label className="text-xs text-muted-foreground">Click to upload profile photo</Label>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="name">Full Name</Label>
+                          <Input id="name" value={newAlumni.name} onChange={e => setNewAlumni({...newAlumni, name: e.target.value})} placeholder="John Doe" required />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="batch">Graduation Batch</Label>
+                          <Input id="batch" value={newAlumni.batch} onChange={e => setNewAlumni({...newAlumni, batch: e.target.value})} placeholder="2020" required />
                         </div>
                       </div>
-                      <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileChange} />
-                      <Label className="text-xs text-muted-foreground">Click to upload profile photo</Label>
-                    </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="name">Full Name</Label>
-                        <Input id="name" value={newAlumni.name} onChange={e => setNewAlumni({...newAlumni, name: e.target.value})} placeholder="John Doe" required />
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="company">Current Company</Label>
+                          <Input id="company" value={newAlumni.company} onChange={e => setNewAlumni({...newAlumni, company: e.target.value})} placeholder="e.g. Google" required />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="role">Job Role</Label>
+                          <Input id="role" value={newAlumni.role} onChange={e => setNewAlumni({...newAlumni, role: e.target.value})} placeholder="e.g. Software Engineer" required />
+                        </div>
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="batch">Graduation Batch</Label>
-                        <Input id="batch" value={newAlumni.batch} onChange={e => setNewAlumni({...newAlumni, batch: e.target.value})} placeholder="2020" required />
-                      </div>
-                    </div>
 
-                    <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label htmlFor="company">Current Company</Label>
-                        <Input id="company" value={newAlumni.company} onChange={e => setNewAlumni({...newAlumni, company: e.target.value})} placeholder="e.g. Google" required />
+                        <Label htmlFor="city">City</Label>
+                        <Input id="city" value={newAlumni.city} onChange={e => setNewAlumni({...newAlumni, city: e.target.value})} placeholder="e.g. New York" required />
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="role">Job Role</Label>
-                        <Input id="role" value={newAlumni.role} onChange={e => setNewAlumni({...newAlumni, role: e.target.value})} placeholder="e.g. Software Engineer" required />
-                      </div>
-                    </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="city">City</Label>
-                      <Input id="city" value={newAlumni.city} onChange={e => setNewAlumni({...newAlumni, city: e.target.value})} placeholder="e.g. New York" required />
-                    </div>
-
-                    <div className="space-y-4 pt-2 border-t">
-                      <h4 className="text-sm font-semibold">Contact Information</h4>
-                      <div className="space-y-2">
-                        <Label htmlFor="email">Professional Email</Label>
-                        <Input id="email" type="email" value={newAlumni.contactEmail} onChange={e => setNewAlumni({...newAlumni, contactEmail: e.target.value})} placeholder="alumni@example.com" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="phone">Contact Number</Label>
-                        <Input id="phone" value={newAlumni.contactNumber} onChange={e => setNewAlumni({...newAlumni, contactNumber: e.target.value})} placeholder="+1 123-456-7890" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="linkedin">LinkedIn Profile URL</Label>
-                        <Input id="linkedin" value={newAlumni.linkedinUrl} onChange={e => setNewAlumni({...newAlumni, linkedinUrl: e.target.value})} placeholder="https://linkedin.com/in/username" />
+                      <div className="space-y-4 pt-2 border-t">
+                        <h4 className="text-sm font-semibold">Contact Information</h4>
+                        <div className="space-y-2">
+                          <Label htmlFor="email">Professional Email</Label>
+                          <Input id="email" type="email" value={newAlumni.contactEmail} onChange={e => setNewAlumni({...newAlumni, contactEmail: e.target.value})} placeholder="alumni@example.com" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="phone">Contact Number</Label>
+                          <Input id="phone" value={newAlumni.contactNumber} onChange={e => setNewAlumni({...newAlumni, contactNumber: e.target.value})} placeholder="+1 123-456-7890" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="linkedin">LinkedIn Profile URL</Label>
+                          <Input id="linkedin" value={newAlumni.linkedinUrl} onChange={e => setNewAlumni({...newAlumni, linkedinUrl: e.target.value})} placeholder="https://linkedin.com/in/username" />
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <DialogFooter>
-                    <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)}>Cancel</Button>
-                    <Button type="submit">Add Alumni</Button>
-                  </DialogFooter>
-                </form>
-              </DialogContent>
-            </Dialog>
+                    <DialogFooter>
+                      <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)}>Cancel</Button>
+                      <Button type="submit">Add Alumni</Button>
+                    </DialogFooter>
+                  </form>
+                </DialogContent>
+              </Dialog>
+            </div>
           </div>
 
           <Card>
