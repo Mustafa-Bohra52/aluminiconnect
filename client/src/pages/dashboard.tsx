@@ -6,7 +6,7 @@ import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Search, MapPin, Briefcase, Linkedin, Mail, Calendar } from "lucide-react";
+import { Search, MapPin, Briefcase, Linkedin, Mail, Phone } from "lucide-react";
 
 export default function Dashboard() {
   const { alumni } = useStore();
@@ -107,6 +107,12 @@ export default function Dashboard() {
                 <MapPin className="h-4 w-4" />
                 <span>{alum.city}</span>
               </div>
+              {alum.contactNumber && (
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <Phone className="h-4 w-4" />
+                  <span>{alum.contactNumber}</span>
+                </div>
+              )}
             </CardContent>
             <CardFooter className="pt-2 border-t bg-muted/20 flex gap-2">
               {alum.linkedinUrl && (

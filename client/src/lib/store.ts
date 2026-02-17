@@ -25,6 +25,7 @@ export interface Alumni {
   role: string;
   linkedinUrl?: string;
   contactEmail?: string;
+  contactNumber?: string;
   avatar?: string;
 }
 
@@ -55,6 +56,7 @@ const MOCK_ALUMNI: Alumni[] = [
     role: 'Senior Software Engineer',
     linkedinUrl: 'https://linkedin.com',
     contactEmail: 'sarah.chen@example.com',
+    contactNumber: '+1 555-0101',
     avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah'
   },
   {
@@ -66,6 +68,7 @@ const MOCK_ALUMNI: Alumni[] = [
     role: 'Investment Banker',
     linkedinUrl: 'https://linkedin.com',
     contactEmail: 'm.ross@example.com',
+    contactNumber: '+1 555-0102',
     avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Michael'
   },
   {
@@ -77,6 +80,7 @@ const MOCK_ALUMNI: Alumni[] = [
     role: 'AI Researcher',
     linkedinUrl: 'https://linkedin.com',
     contactEmail: 'priya.p@example.com',
+    contactNumber: '+44 20 7946 0000',
     avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Priya'
   },
   {
@@ -88,6 +92,7 @@ const MOCK_ALUMNI: Alumni[] = [
     role: 'Product Manager',
     linkedinUrl: 'https://linkedin.com',
     contactEmail: 'david.kim@example.com',
+    contactNumber: '+1 555-0103',
     avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=David'
   },
   {
@@ -99,6 +104,7 @@ const MOCK_ALUMNI: Alumni[] = [
     role: 'UX Lead',
     linkedinUrl: 'https://linkedin.com',
     contactEmail: 'elena.r@example.com',
+    contactNumber: '+49 30 123456',
     avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Elena'
   }
 ];
@@ -180,7 +186,7 @@ export const useStore = create<AppState>()(
         const newAlumni: Alumni = {
           ...alumniData,
           id: Math.random().toString(36).substr(2, 9),
-          avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${alumniData.name}`
+          avatar: alumniData.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${alumniData.name}`
         };
         set(state => ({ alumni: [newAlumni, ...state.alumni] }));
       },
