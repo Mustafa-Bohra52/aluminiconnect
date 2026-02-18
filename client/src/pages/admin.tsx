@@ -16,9 +16,10 @@ import * as XLSX from "xlsx";
 
 export default function AdminDashboard() {
   const [location, setLocation] = useLocation();
-  const { currentUser, users, alumni, approveUser, rejectUser, addAlumni, deleteAlumni } = useStore();
+  const { currentUser, users, alumni, approveUser, rejectUser, addAlumni, updateAlumni, deleteAlumni } = useStore();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const editFileInputRef = useRef<HTMLInputElement>(null);
   const excelInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
   
@@ -35,6 +36,10 @@ export default function AdminDashboard() {
     contactNumber: "",
     avatar: ""
   });
+
+  // Edit Alumni Form State
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editingAlumni, setEditingAlumni] = useState<any>(null);
 
   // Redirect if not admin
   useEffect(() => {
@@ -62,12 +67,39 @@ export default function AdminDashboard() {
     });
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUpdateAlumni = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingAlumni) return;
+    
+    // Basic URL validation
+    if (editingAlumni.linkedinUrl && !editingAlumni.linkedinUrl.startsWith('http')) {
+      toast({
+        variant: "destructive",
+        title: "Invalid URL",
+        description: "LinkedIn URL must start with http:// or https://"
+      });
+      return;
+    }
+
+    updateAlumni(editingAlumni.id, editingAlumni);
+    setIsEditOpen(false);
+    setEditingAlumni(null);
+    toast({
+      title: "Alumni updated",
+      description: "Records have been refreshed successfully."
+    });
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
       reader.onloadend = () => {
-        setNewAlumni(prev => ({ ...prev, avatar: reader.result as string }));
+        if (isEdit) {
+          setEditingAlumni((prev: any) => ({ ...prev, avatar: reader.result as string }));
+        } else {
+          setNewAlumni(prev => ({ ...prev, avatar: reader.result as string }));
+        }
       };
       reader.readAsDataURL(file);
     }
@@ -89,8 +121,6 @@ export default function AdminDashboard() {
 
         let count = 0;
         jsonData.forEach((row: any) => {
-          // Map excel columns to alumni fields
-          // Expected columns: Name, Batch, City, Company, Role, LinkedIn, Email, Phone
           if (row.Name || row.name) {
             addAlumni({
               name: row.Name || row.name || "Unknown",
@@ -124,6 +154,11 @@ export default function AdminDashboard() {
       }
     };
     reader.readAsArrayBuffer(file);
+  };
+
+  const openEditDialog = (alum: any) => {
+    setEditingAlumni({ ...alum });
+    setIsEditOpen(true);
   };
 
   return (
@@ -246,7 +281,7 @@ export default function AdminDashboard() {
                     <Plus className="h-4 w-4 mr-2" /> Add Alumni
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-[500px]">
+                <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
                   <form onSubmit={handleAddAlumni}>
                     <DialogHeader>
                       <DialogTitle>Add New Alumni</DialogTitle>
@@ -265,7 +300,7 @@ export default function AdminDashboard() {
                             <Upload className="h-6 w-6 text-white" />
                           </div>
                         </div>
-                        <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileChange} />
+                        <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={(e) => handleFileChange(e)} />
                         <Label className="text-xs text-muted-foreground">Click to upload profile photo</Label>
                       </div>
 
@@ -349,7 +384,10 @@ export default function AdminDashboard() {
                       <TableCell>{alum.batch}</TableCell>
                       <TableCell>{alum.company}</TableCell>
                       <TableCell>{alum.role}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right space-x-2">
+                        <Button size="icon" variant="ghost" className="h-8 w-8 text-primary" onClick={() => openEditDialog(alum)}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
                         <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" onClick={() => deleteAlumni(alum.id)}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -392,6 +430,84 @@ export default function AdminDashboard() {
            </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Edit Alumni Dialog */}
+      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+        <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+          {editingAlumni && (
+            <form onSubmit={handleUpdateAlumni}>
+              <DialogHeader>
+                <DialogTitle>Edit Alumni Records</DialogTitle>
+                <DialogDescription>
+                  Update the profile information for {editingAlumni.name}.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-6 py-4">
+                <div className="flex flex-col items-center gap-4">
+                  <div className="relative group cursor-pointer" onClick={() => editFileInputRef.current?.click()}>
+                    <Avatar className="h-24 w-24 border-2 border-primary/20">
+                      <AvatarImage src={editingAlumni.avatar} />
+                      <AvatarFallback><Camera className="h-8 w-8 text-muted-foreground" /></AvatarFallback>
+                    </Avatar>
+                    <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Upload className="h-6 w-6 text-white" />
+                    </div>
+                  </div>
+                  <input type="file" ref={editFileInputRef} className="hidden" accept="image/*" onChange={(e) => handleFileChange(e, true)} />
+                  <Label className="text-xs text-muted-foreground">Click to change profile photo</Label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-name">Full Name</Label>
+                    <Input id="edit-name" value={editingAlumni.name} onChange={e => setEditingAlumni({...editingAlumni, name: e.target.value})} required />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-batch">Batch</Label>
+                    <Input id="edit-batch" value={editingAlumni.batch} onChange={e => setEditingAlumni({...editingAlumni, batch: e.target.value})} required />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-company">Company</Label>
+                    <Input id="edit-company" value={editingAlumni.company} onChange={e => setEditingAlumni({...editingAlumni, company: e.target.value})} required />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-role">Role</Label>
+                    <Input id="edit-role" value={editingAlumni.role} onChange={e => setEditingAlumni({...editingAlumni, role: e.target.value})} required />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="edit-city">City</Label>
+                  <Input id="edit-city" value={editingAlumni.city} onChange={e => setEditingAlumni({...editingAlumni, city: e.target.value})} required />
+                </div>
+
+                <div className="space-y-4 pt-2 border-t">
+                  <h4 className="text-sm font-semibold text-primary">Contact & Social</h4>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-email">Email</Label>
+                    <Input id="edit-email" type="email" value={editingAlumni.contactEmail} onChange={e => setEditingAlumni({...editingAlumni, contactEmail: e.target.value})} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-phone">Phone</Label>
+                    <Input id="edit-phone" value={editingAlumni.contactNumber} onChange={e => setEditingAlumni({...editingAlumni, contactNumber: e.target.value})} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-linkedin">LinkedIn URL</Label>
+                    <Input id="edit-linkedin" value={editingAlumni.linkedinUrl} onChange={e => setEditingAlumni({...editingAlumni, linkedinUrl: e.target.value})} placeholder="https://linkedin.com/in/..." />
+                  </div>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setIsEditOpen(false)}>Cancel</Button>
+                <Button type="submit">Save Changes</Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
