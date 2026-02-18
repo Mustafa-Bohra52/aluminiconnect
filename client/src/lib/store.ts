@@ -10,6 +10,7 @@ export interface User {
   email: string;
   role: UserRole;
   status: UserStatus;
+  isActive: boolean;
   enrollmentNumber?: string;
   course?: string;
   graduationYear?: string;
@@ -35,11 +36,12 @@ interface AppState {
   alumni: Alumni[];
   
   // Actions
-  login: (email: string) => boolean;
+  login: (email: string) => { success: boolean; message?: string };
   logout: () => void;
-  register: (user: Omit<User, 'id' | 'status' | 'role'>) => void;
+  register: (user: Omit<User, 'id' | 'status' | 'role' | 'isActive'>) => void;
   approveUser: (id: string) => void;
   rejectUser: (id: string) => void;
+  toggleUserAccess: (id: string) => void;
   addAlumni: (alumni: Omit<Alumni, 'id'>) => void;
   updateAlumni: (id: string, data: Partial<Alumni>) => void;
   deleteAlumni: (id: string) => void;
@@ -116,6 +118,7 @@ const MOCK_USERS: User[] = [
     email: 'admin@college.edu',
     role: 'admin',
     status: 'approved',
+    isActive: true,
     password: 'admin'
   },
   {
@@ -124,6 +127,7 @@ const MOCK_USERS: User[] = [
     email: 'student@college.edu',
     role: 'student',
     status: 'approved',
+    isActive: true,
     enrollmentNumber: 'CSE2021001',
     course: 'Computer Science',
     graduationYear: '2025',
@@ -135,6 +139,7 @@ const MOCK_USERS: User[] = [
     email: 'jane@college.edu',
     role: 'student',
     status: 'pending',
+    isActive: true,
     enrollmentNumber: 'ECE2021045',
     course: 'Electronics',
     graduationYear: '2025',
@@ -151,11 +156,18 @@ export const useStore = create<AppState>()(
 
       login: (email) => {
         const user = get().users.find(u => u.email === email);
-        if (user && user.status === 'approved') {
-          set({ currentUser: user });
-          return true;
+        if (!user) return { success: false, message: "User not found." };
+        
+        if (user.status !== 'approved') {
+          return { success: false, message: "Account not approved yet." };
         }
-        return false;
+        
+        if (!user.isActive) {
+          return { success: false, message: "Your access has been revoked by admin." };
+        }
+
+        set({ currentUser: user });
+        return { success: true };
       },
 
       logout: () => set({ currentUser: null }),
@@ -165,7 +177,8 @@ export const useStore = create<AppState>()(
           ...userData,
           id: Math.random().toString(36).substr(2, 9),
           role: 'student',
-          status: 'pending'
+          status: 'pending',
+          isActive: true
         };
         set(state => ({ users: [...state.users, newUser] }));
       },
@@ -179,6 +192,12 @@ export const useStore = create<AppState>()(
       rejectUser: (id) => {
         set(state => ({
           users: state.users.filter(u => u.id !== id)
+        }));
+      },
+
+      toggleUserAccess: (id) => {
+        set(state => ({
+          users: state.users.map(u => u.id === id ? { ...u, isActive: !u.isActive } : u)
         }));
       },
 

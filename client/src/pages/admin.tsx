@@ -10,13 +10,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Users, UserCheck, UserX, Plus, Pencil, Trash2, GraduationCap, Upload, Camera, FileSpreadsheet, Loader2 } from "lucide-react";
+import { Users, UserCheck, UserX, Plus, Pencil, Trash2, GraduationCap, Upload, Camera, FileSpreadsheet, Loader2, Ban, RotateCcw } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import * as XLSX from "xlsx";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 export default function AdminDashboard() {
   const [location, setLocation] = useLocation();
-  const { currentUser, users, alumni, approveUser, rejectUser, addAlumni, updateAlumni, deleteAlumni } = useStore();
+  const { currentUser, users, alumni, approveUser, rejectUser, toggleUserAccess, addAlumni, updateAlumni, deleteAlumni } = useStore();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editFileInputRef = useRef<HTMLInputElement>(null);
@@ -51,7 +52,7 @@ export default function AdminDashboard() {
   if (!currentUser) return null;
 
   const pendingUsers = users.filter(u => u.status === 'pending');
-  const approvedUsers = users.filter(u => u.status === 'approved' && u.role === 'student');
+  const studentUsers = users.filter(u => u.status === 'approved' && u.role === 'student');
 
   const handleAddAlumni = (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,6 +157,14 @@ export default function AdminDashboard() {
     reader.readAsArrayBuffer(file);
   };
 
+  const handleToggleAccess = (user: any) => {
+    toggleUserAccess(user.id);
+    toast({
+      title: user.isActive ? "Access Revoked" : "Access Restored",
+      description: `${user.name}'s access has been ${user.isActive ? 'revoked' : 'restored'}.`
+    });
+  };
+
   const openEditDialog = (alum: any) => {
     setEditingAlumni({ ...alum });
     setIsEditOpen(true);
@@ -188,7 +197,7 @@ export default function AdminDashboard() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{approvedUsers.length}</div>
+            <div className="text-2xl font-bold">{studentUsers.filter(u => u.isActive).length}</div>
             <p className="text-xs text-muted-foreground">Total registered students</p>
           </CardContent>
         </Card>
@@ -413,15 +422,58 @@ export default function AdminDashboard() {
                       <TableHead>Email</TableHead>
                       <TableHead>Course</TableHead>
                       <TableHead>Year</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {approvedUsers.map((user) => (
+                    {studentUsers.map((user) => (
                       <TableRow key={user.id}>
                         <TableCell className="font-medium">{user.name}</TableCell>
                         <TableCell>{user.email}</TableCell>
                         <TableCell>{user.course}</TableCell>
                         <TableCell>{user.graduationYear}</TableCell>
+                        <TableCell>
+                          <Badge variant={user.isActive ? "default" : "destructive"}>
+                            {user.isActive ? "Active" : "Revoked"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button size="sm" variant={user.isActive ? "destructive" : "outline"} className="gap-2">
+                                {user.isActive ? (
+                                  <>
+                                    <Ban className="h-4 w-4" /> Revoke
+                                  </>
+                                ) : (
+                                  <>
+                                    <RotateCcw className="h-4 w-4" /> Restore
+                                  </>
+                                )}
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>
+                                  {user.isActive ? "Revoke Access?" : "Restore Access?"}
+                                </AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  Are you sure you want to {user.isActive ? "revoke" : "restore"} access for {user.name}?
+                                  {user.isActive 
+                                    ? " They will no longer be able to log in to the portal." 
+                                    : " They will be able to log in to the portal again."}
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleToggleAccess(user)}>
+                                  Confirm
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

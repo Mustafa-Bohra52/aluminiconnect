@@ -39,8 +39,8 @@ export default function Auth() {
     
     // Simulate network delay
     setTimeout(() => {
-      const success = login(email);
-      if (success) {
+      const result = login(email);
+      if (result.success) {
         toast({
           title: "Welcome back!",
           description: "Successfully logged in.",
@@ -49,7 +49,7 @@ export default function Auth() {
         toast({
           variant: "destructive",
           title: "Login failed",
-          description: "Invalid credentials or account not approved yet.",
+          description: result.message || "Invalid credentials.",
         });
       }
       setIsLoading(false);
